@@ -8,64 +8,60 @@
 
 ## 安装
 
-发布包包含各平台独立可执行文件（Windows PE、macOS Mach-O、Linux ELF）。Python 运行库已内置，日常安装和运行无需单独安装 Python、pip，也不用建虚拟环境。
+预编译程序是目标平台的原生可执行文件：Windows PE、macOS Mach-O、Linux ELF。运行库已随包分发，无需装 Python、pip 或虚拟环境。
 
-[私有 Releases](https://github.com/sitekeeply/mail-cli/releases)：先用有仓库权限的 GitHub 账号登录。附件的 SHA-256 校验见同一 Release 的 `SHA256SUMS`。
+无需登录：在[公开 Releases](https://github.com/sitekeeply/mail-cli/releases)选择版本与架构；可用同版本的 [SHA256SUMS](https://github.com/sitekeeply/mail-cli/releases/latest/download/SHA256SUMS) 校验。下方命令会自动读取最新版 tag。
 
 ### Windows x64 · MSI
 
-下载并双击 **mail-cli-0.0.1-x64.msi**，按安装界面操作。安装器将 CLI 加入系统 PATH，并创建带图标的桌面 **mail-cli** 快捷方式，双击打开 GUI。也可在下载目录用 PowerShell 安装：
-
-```powershell
-msiexec.exe /i ".\mail-cli-0.0.1-x64.msi"
-```
-
-安装完新开 cmd 或 PowerShell 验证：
+[下载最新版](https://github.com/sitekeeply/mail-cli/releases/latest)中的 `mail-cli-<版本>-x64.msi` 并双击。安装器设置 PATH 并创建带图标的桌面 GUI 快捷方式。安装后打开新的 cmd 或 PowerShell：
 
 ```text
 mail-cli --version
 mail-cli --help
 ```
 
-另外提供 Windows x64 ZIP；mail-cli 的 Windows ARM64 提供 ZIP 而非 MSI。完整解压后可运行 `.\install.ps1` 做当前用户安装。安装包未签名，Windows 可能提示。
+Windows ARM64 请下载对应 ZIP 并运行其中的 `.\install.ps1`；没有 ARM64 MSI。
 
 ### macOS · Homebrew (Apple Silicon / Intel)
 
-需要 Homebrew 和拥有此仓库及私有 Tap 访问权限的 GitHub 账号。先用已登录的 GitHub CLI 配置 Git 认证；Homebrew 自动选择 Apple Silicon/Intel，下载并校验预编译安装包，不拉取或编译 CLI 源码。
+公开 Tap 自动选择架构并验证预编译包，不拉取 CLI 源码，无需 GitHub 登录。
 
 ```bash
-brew install gh  # if needed
-gh auth status
-gh auth setup-git
-brew tap sitekeeply/private-tools
-brew trust --formula sitekeeply/private-tools/mail-cli
-brew install sitekeeply/private-tools/mail-cli
+brew tap sitekeeply/tap
+brew trust --formula sitekeeply/tap/mail-cli
+brew install sitekeeply/tap/mail-cli
 mail-cli --version
 mail-cli --help
 ```
 
 ### Linux · Debian / Ubuntu (APT)
 
-下载与系统架构一致的 DEB。下例为 x86-64：
+以下是 x86-64；ARM64 选 `arm64.deb`。
 
 ```bash
-gh auth status
-gh release download 0.0.1 -R sitekeeply/mail-cli -p mail-cli_0.0.1_amd64.deb
-sudo apt install ./mail-cli_0.0.1_amd64.deb
+repo="https://github.com/sitekeeply/mail-cli"
+release="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$repo/releases/latest")"
+version="${release##*/}"
+curl -fLO "$repo/releases/download/$version/mail-cli_${version}_amd64.deb"
+sudo apt install "./mail-cli_${version}_amd64.deb"
 mail-cli --version
 mail-cli --help
 ```
 
 ### Linux · Fedora / RHEL (DNF)
 
+ARM64 请选择 `aarch64.rpm`。
+
 ```bash
-gh release download 0.0.1 -R sitekeeply/mail-cli -p mail-cli-0.0.1-1.x86_64.rpm
-sudo dnf install ./mail-cli-0.0.1-1.x86_64.rpm
+repo="https://github.com/sitekeeply/mail-cli"
+release="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$repo/releases/latest")"
+version="${release##*/}"
+curl -fLO "$repo/releases/download/$version/mail-cli-${version}-1.x86_64.rpm"
+sudo dnf install "./mail-cli-${version}-1.x86_64.rpm"
 mail-cli --version
 mail-cli --help
 ```
-
-ARM64 可以在 Releases 选用 `arm64.deb` 或 `aarch64.rpm` 附件。
 
 ## CLI 与 GUI
 
@@ -73,7 +69,7 @@ ARM64 可以在 Releases 选用 `arm64.deb` 或 `aarch64.rpm` 附件。
 
 ## Agent Skill 与 MCP
 
-先安装 CLI，再在 Codex 项目内运行 `gh skill install sitekeeply/mail-cli skills/mail-cli --agent codex --scope project`。要固定版本可加 `--pin 0.0.1`。详见 [SKILLS.md](SKILLS.md)。MCP 以 `mail-cli-mcp` 为 stdio 命令，无需常驻服务。
+先安装 CLI，再在 Codex 项目内运行 `gh skill install sitekeeply/mail-cli skills/mail-cli --agent codex --scope project`。要固定版本可加 `--pin <release-tag>`。详见 [SKILLS.md](SKILLS.md)。MCP 以 `mail-cli-mcp` 为 stdio 命令，无需常驻服务。
 
 ## 发布
 
