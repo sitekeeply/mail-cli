@@ -296,6 +296,10 @@ handle = _read_only.handle
 
 
 def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["service"]:
+        from mcp_local_service import command
+        raise SystemExit(command("mail-cli", 18061, args[1:], _read_only.handle))
     parser = argparse.ArgumentParser(prog="mail-cli-mcp", description=__doc__)
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     parser.add_argument("--account", help="restrict mailbox operations to one account")
