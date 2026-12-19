@@ -8,49 +8,39 @@ Detailed command and configuration examples: [Mail command reference (Chinese)](
 
 ## Installation
 
-The releases contain native executables (Windows PE, macOS Mach-O, Linux ELF). The Python runtime is bundled; installing and running the binaries does not require Python, pip, or a virtual environment.
+These are prebuilt native executables: Windows PE, macOS Mach-O, and Linux ELF. The runtime is bundled; no system Python, pip, or virtual environment is needed.
 
-[Private releases](https://github.com/sitekeeply/mail-cli/releases): sign in to a GitHub account with repository access. Compare downloaded packages to the SHA-256 hashes in `SHA256SUMS`.
+No GitHub sign-in is needed. Choose a version and architecture on the [public Releases page](https://github.com/sitekeeply/mail-cli/releases) and verify against that version's [SHA256SUMS](https://github.com/sitekeeply/mail-cli/releases/download/0.0.1/SHA256SUMS). The examples below pin 0.0.1.
 
 ### Windows x64 · MSI
 
-Download and double-click **mail-cli-0.0.1-x64.msi**. The installer adds the CLI to the system PATH and creates an icon-bearing **mail-cli** desktop shortcut for the GUI. You can also launch the installer from PowerShell in your downloads directory:
-
-```powershell
-msiexec.exe /i ".\mail-cli-0.0.1-x64.msi"
-```
-
-After installation, open a new Command Prompt or PowerShell:
+[Download and double-click mail-cli-0.0.1-x64.msi](https://github.com/sitekeeply/mail-cli/releases/download/0.0.1/mail-cli-0.0.1-x64.msi). The installer sets PATH and creates an icon-bearing desktop GUI shortcut. Open a new Command Prompt or PowerShell when finished:
 
 ```text
 mail-cli --version
 mail-cli --help
 ```
 
-A Windows x64 ZIP is also available. Windows ARM64 is supplied as a ZIP, not MSI. Extract the whole ZIP and run `.\install.ps1` for a per-user install. Windows may prompt for these unsigned packages.
+On Windows ARM64, download the ARM64 ZIP and run its `.\install.ps1`; ARM64 is not an MSI.
 
 ### macOS · Homebrew (Apple Silicon / Intel)
 
-Requires Homebrew and GitHub access to this repository and the private tap. Configure Git authentication with the signed-in GitHub CLI. Homebrew selects Apple Silicon or Intel, downloads a verified prebuilt package, and does not clone or compile the CLI source.
+The public tap selects your architecture and verifies the prebuilt archive. No CLI source checkout or GitHub sign-in is needed.
 
 ```bash
-brew install gh  # if needed
-gh auth status
-gh auth setup-git
-brew tap sitekeeply/private-tools
-brew trust --formula sitekeeply/private-tools/mail-cli
-brew install sitekeeply/private-tools/mail-cli
+brew tap sitekeeply/tap
+brew trust --formula sitekeeply/tap/mail-cli
+brew install sitekeeply/tap/mail-cli
 mail-cli --version
 mail-cli --help
 ```
 
 ### Linux · Debian / Ubuntu (APT)
 
-Download a DEB for your CPU architecture. Example for x86-64:
+The commands below target x86-64. On ARM64 choose the `arm64.deb` asset.
 
 ```bash
-gh auth status
-gh release download 0.0.1 -R sitekeeply/mail-cli -p mail-cli_0.0.1_amd64.deb
+curl -fLO "https://github.com/sitekeeply/mail-cli/releases/download/0.0.1/mail-cli_0.0.1_amd64.deb"
 sudo apt install ./mail-cli_0.0.1_amd64.deb
 mail-cli --version
 mail-cli --help
@@ -58,14 +48,14 @@ mail-cli --help
 
 ### Linux · Fedora / RHEL (DNF)
 
+On ARM64 choose the `aarch64.rpm` asset.
+
 ```bash
-gh release download 0.0.1 -R sitekeeply/mail-cli -p mail-cli-0.0.1-1.x86_64.rpm
+curl -fLO "https://github.com/sitekeeply/mail-cli/releases/download/0.0.1/mail-cli-0.0.1-1.x86_64.rpm"
 sudo dnf install ./mail-cli-0.0.1-1.x86_64.rpm
 mail-cli --version
 mail-cli --help
 ```
-
-On ARM64, select the `arm64.deb` or `aarch64.rpm` asset from Releases.
 
 ## CLI and GUI
 
