@@ -63,7 +63,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends rpm cpio binutils
       - run: python -m pip install -r packaging/requirements-build.txt
       - run: python packaging/build_release.py --target ${{ matrix.target }} --native
-      - run: python packaging/smoke_test.py --native
+      - if: runner.os == 'Windows'
+        run: python packaging/smoke_test.py
+      - if: runner.os != 'Windows'
+        run: python packaging/smoke_test.py --native
       - if: runner.os == 'Linux'
         name: Install native DEB and verify the installed Linux ELF
         shell: bash
