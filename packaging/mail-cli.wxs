@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="mail-cli" Language="1033" Version="$(var.Version)"
+           Manufacturer="sitekeeply" UpgradeCode="12D68A35-999C-4096-85C1-F2E0D0BBA6FF">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of mail-cli is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="MailIcon" SourceFile="$(var.BinDir)\mail-cli.ico" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="DesktopFolder" />
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="mail-cli">
+          <Component Id="Cli" Guid="*" Win64="yes">
+            <File Id="MailCli" Source="$(var.BinDir)\mail-cli.exe" KeyPath="yes" />
+            <Environment Id="MailPath" Name="PATH" Action="set" Part="last"
+                         Value="[INSTALLDIR]" System="yes" Permanent="no" />
+          </Component>
+          <Component Id="Gui" Guid="*" Win64="yes">
+            <File Id="MailGui" Source="$(var.BinDir)\mail-cli-gui.exe" KeyPath="yes">
+              <Shortcut Id="MailDesktop" Directory="DesktopFolder" Name="mail-cli" WorkingDirectory="INSTALLDIR" Icon="MailIcon" />
+            </File>
+          </Component>
+          <Component Id="GuiIcon" Guid="*" Win64="yes">
+            <File Id="MailIconFile" Source="$(var.BinDir)\mail-cli.ico" KeyPath="yes" />
+          </Component>
+          <Component Id="Mcp" Guid="*" Win64="yes">
+            <File Id="MailMcp" Source="$(var.BinDir)\mail-cli-mcp.exe" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="mail-cli" Level="1">
+      <ComponentRef Id="Cli" />
+      <ComponentRef Id="Mcp" />
+      <ComponentRef Id="Gui" />
+      <ComponentRef Id="GuiIcon" />
+    </Feature>
+  </Product>
+</Wix>
