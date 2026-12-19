@@ -31,13 +31,15 @@ A Windows x64 ZIP is also available. Windows ARM64 is supplied as a ZIP, not MSI
 
 ### macOS · Homebrew (Apple Silicon / Intel)
 
-Requires Homebrew and an authenticated GitHub CLI with repository access. This downloads and verifies the private asset, then installs it via a local Homebrew tap.
+Requires Homebrew and GitHub access to this repository and the private tap. Configure Git authentication with the signed-in GitHub CLI. Homebrew selects Apple Silicon or Intel, downloads a verified prebuilt package, and does not clone or compile the CLI source.
 
 ```bash
+brew install gh  # if needed
 gh auth status
-gh repo clone sitekeeply/mail-cli
-cd mail-cli
-bash packaging/brew-install.sh 0.0.1
+gh auth setup-git
+brew tap sitekeeply/private-tools
+brew trust --formula sitekeeply/private-tools/mail-cli
+brew install sitekeeply/private-tools/mail-cli
 mail-cli --version
 mail-cli --help
 ```

@@ -64,6 +64,19 @@ jobs:
       - run: python -m pip install -r packaging/requirements-build.txt
       - run: python packaging/build_release.py --target ${{ matrix.target }} --native
       - run: python packaging/smoke_test.py --native
+      - if: runner.os == 'Linux'
+        name: Install native DEB and verify the installed Linux ELF
+        shell: bash
+        run: |
+          shopt -s nullglob
+          debs=("$PWD"/dist/mail-cli_*.deb)
+          test "${#debs[@]}" = 1
+          sudo apt-get install -y --no-install-recommends "${debs[0]}"
+          file -L /usr/bin/mail-cli | grep ELF
+          mkdir -p "$RUNNER_TEMP/cli-only-path"
+          export PATH="$RUNNER_TEMP/cli-only-path"
+          /usr/bin/mail-cli --version
+          /usr/bin/mail-cli --help
       - if: matrix.target == 'windows-x64'
         name: Install MSI and verify both shells and its GUI shortcut
         run: pwsh -NoProfile -File packaging/test-msi.ps1 -Name mail-cli
