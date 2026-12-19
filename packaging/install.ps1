@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Bin=(Join-Path $env:LOCALAPPDATA 'Programs\mail-cli'),[switch]$NoPath,[switch]$NoShortcut)
+param([string]$Bin=(Join-Path $env:LOCALAPPDATA 'Programs\mail-cli'),[switch]$NoPath,[switch]$NoShortcut,[string]$ShortcutDirectory=([Environment]::GetFolderPath('DesktopDirectory')))
 $ErrorActionPreference='Stop'
 $names=@('mail-cli.exe','mail-cli-mcp.exe','mail-cli-gui.exe','mail-cli.ico')
 foreach($name in $names){ if(!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $name) -PathType Leaf)){throw "Extract the entire ZIP: missing $name"} }
@@ -18,7 +18,7 @@ if(!$NoPath){
  if(($env:PATH -split ';') -notcontains $Bin){$env:PATH="$env:PATH;$Bin"}
 }
 if(!$NoShortcut){
- $desk=[Environment]::GetFolderPath('DesktopDirectory')
+ $desk=$ShortcutDirectory
  if(-not (Test-Path -LiteralPath $desk -PathType Container)){throw 'Desktop folder is unavailable; use -NoShortcut to skip.'}
  $link=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desk 'mail-cli.lnk'))
  $link.TargetPath=Join-Path $Bin 'mail-cli-gui.exe'
