@@ -176,7 +176,7 @@ def main():
         env.update(HOME=tmp, MAIL_CLI_BIN=str(installed), MAIL_CLI_CONFIG_DIR=str(temp / "config"))
         unpack(DIST / asset_names(target)[0], source, windows)
         install = (
-            ["pwsh", "-NoProfile", "-File", source / "install.ps1", "-NoPath"]
+            ["pwsh", "-NoProfile", "-File", source / "install.ps1", "-NoPath", "-NoShortcut"]
             if windows
             else ["bash", source / "install.sh"]
         )

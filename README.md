@@ -27,63 +27,12 @@ mail-cli send --to friend@example.org --template hello \
 
 ## 安装
 
-从 [Releases](https://github.com/sitekeeply/mail-cli/releases) 选择对应系统和 CPU 的附件。GitHub 自动生成的 `Source code` 是开发源码。下表以 `1.1.0` 为例，其他版本请替换文件名中的版本号。
+Release 为私有，先用已有仓库权限的 GitHub 账号登录。下载后可按同一 Release 的 SHA256SUMS 校验。Agent 安装见 [SKILLS.md](SKILLS.md)。
 
-| 系统 | 压缩包，解压即可运行 | 系统安装包 |
-| --- | --- | --- |
-| macOS，Apple Silicon | `mail-cli-v1.1.0-macos-arm64.tar.gz` | `mail-cli-v1.1.0-macos-arm64.pkg` |
-| macOS，Intel | `mail-cli-v1.1.0-macos-x64.tar.gz` | `mail-cli-v1.1.0-macos-x64.pkg` |
-| Linux，x86_64 | `mail-cli-v1.1.0-linux-x64.tar.gz` | `mail-cli_1.1.0_amd64.deb` 或 `mail-cli-1.1.0-1.x86_64.rpm` |
-| Linux，aarch64 | `mail-cli-v1.1.0-linux-arm64.tar.gz` | `mail-cli_1.1.0_arm64.deb` 或 `mail-cli-1.1.0-1.aarch64.rpm` |
-| Windows，x64 | `mail-cli-v1.1.0-windows-x64.zip` | `mail-cli-1.1.0-x64.msi` |
-| Windows，ARM64 | `mail-cli-v1.1.0-windows-arm64.zip` | 使用 ZIP 内的 `install.ps1` |
-
-在 macOS、Linux 下可以用 `uname -m` 查看架构。Linux 包在 Ubuntu 22.04 上构建，适用于兼容的 glibc 系统。Alpine 的 musl 环境不在发布矩阵中。
-
-### macOS 和 Linux
-
-macOS 频繁调用 CLI 或使用 MCP 时建议安装 `.pkg`。双击安装包，命令位于 `/usr/local/bin`，随附运行库在 `/usr/local/lib/mail-cli`。这样可以减少每次启动时重复解包和检查运行库的开销。
-
-Linux 可以直接安装本地软件包。以下是两种发行版的 x64 示例，任选对应的一条。
-
-```bash
-sudo dpkg -i ./mail-cli_1.1.0_amd64.deb          # Debian / Ubuntu
-sudo rpm -Uvh ./mail-cli-1.1.0-1.x86_64.rpm      # Fedora / RHEL 系
-```
-
-也可以使用 `.tar.gz`，两个可执行文件可单独复制。以 macOS ARM64 为例，以下命令在当前用户下安装，不需要管理员权限。
-
-```bash
-tar -xzf mail-cli-v1.1.0-macos-arm64.tar.gz
-cd mail-cli-v1.1.0-macos-arm64
-./mail-cli --version
-bash install.sh
-export PATH="$HOME/.local/bin:$PATH"
-mail-cli-mcp --version
-```
-
-`install.sh` 只复制两个程序到 `~/.local/bin`。可通过 `MAIL_CLI_BIN` 更改目录。要永久生效，请将对应目录加入 shell 的 `PATH`。
-
-### Windows
-
-x64 可双击 MSI 安装。ZIP 用户可直接运行 `mail-cli.exe` 和 `mail-cli-mcp.exe`，或解压全部文件后在对应目录的 PowerShell 中执行以下命令。
-
-```powershell
-.\mail-cli.exe --version
-.\install.ps1
-```
-
-脚本默认安装到 `%LOCALAPPDATA%\Programs\mail-cli` 并更新用户 `PATH`，重开终端后可用。`-Bin D:\Tools\mail-cli` 可指定目录，`-NoPath` 可跳过 PATH 修改。
-
-### 校验和升级
-
-可以把同一 Release 的 `SHA256SUMS` 和下载的附件放在一起，核对文件名及 SHA-256。以 Linux x64 压缩包为例。
-
-```bash
-grep '  mail-cli-v1.1.0-linux-x64.tar.gz$' SHA256SUMS | shasum -a 256 -c -
-```
-
-Linux 也可以用 `sha256sum -c`，Windows 用 `Get-FileHash .\文件名.zip -Algorithm SHA256` 比对。安装包没有预设开发者签名或公证凭据，请确认来源和校验值。升级时重新安装同一渠道的新版本即可，安装程序不会改动邮箱配置。若以前装过 Python 启动脚本，用 `command -v mail-cli` 或 `Get-Command mail-cli` 确认正在使用新程序。
+- **Windows**：下载并完整解压对应架构 ZIP；用 PowerShell 运行解压目录的 install.ps1，安装后重开 cmd 或 PowerShell，再运行 mail-cli --version。桌面 mail-cli 快捷方式打开管理 GUI。未签名程序可能显示 SmartScreen 提示。
+- **macOS · Homebrew**：使用有权限的 gh 克隆私有仓库后，进入目录运行 bash packaging/brew-install.sh 0.0.1。脚本下载对应架构的私有 Release 包、验 SHA-256，并使用本机 Homebrew tap 安装；不会创建公共 tap。
+- **Linux · Debian/Ubuntu**：下载 mail-cli_0.0.1_amd64.deb，运行 sudo apt install ./mail-cli_0.0.1_amd64.deb。示例版本需与实际附件一致。
+- **RPM 系 Linux**：下载对应架构 RPM 后运行 sudo dnf install ./mail-cli-0.0.1-1.x86_64.rpm。Windows x64 亦提供 MSI。
 
 ## 多账号
 

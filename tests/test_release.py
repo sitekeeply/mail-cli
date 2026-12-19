@@ -31,6 +31,8 @@ class Release(unittest.TestCase):
             "mail-cli-mcp",
             "mail-cli.exe",
             "mail-cli-mcp.exe",
+            "mail-cli-gui.exe",
+            "mail-cli.ico",
             "mail_cli.py",
             "accounts.json",
             "env",
@@ -44,7 +46,7 @@ class Release(unittest.TestCase):
                     folder = f"mail-cli-v{VERSION}-{target}"
                     names = {"VERSION", "env.example", "README.md"}
                     if target.startswith("windows"):
-                        names.update(["install.ps1", "mail-cli.exe", "mail-cli-mcp.exe"])
+                        names.update(["install.ps1", "mail-cli.exe", "mail-cli-mcp.exe", "mail-cli-gui.exe", "mail-cli.ico"])
                         with zipfile.ZipFile(path) as archive:
                             files = archive.namelist()
                     else:
@@ -102,9 +104,12 @@ class Release(unittest.TestCase):
     def test_msi_contains_only_native_programs(self):
         root = ElementTree.parse(ROOT / "packaging/mail-cli.wxs")
         self.assertEqual(root.findall(".//{*}CustomAction"), [])
+        gui = root.find(".//{*}Shortcut")
+        self.assertEqual(gui.attrib["Directory"], "DesktopFolder")
+        self.assertEqual(gui.attrib["Icon"], "MailIcon")
         files = root.findall(".//{*}File")
         self.assertCountEqual(
-            [file.attrib["Source"].split("\\")[-1] for file in files], ["mail-cli.exe", "mail-cli-mcp.exe"]
+            [file.attrib["Source"].split("\\")[-1] for file in files], ["mail-cli.exe", "mail-cli-mcp.exe", "mail-cli-gui.exe", "mail-cli.ico"]
         )
 
     @unittest.skipIf(os.name == "nt", "POSIX installer")

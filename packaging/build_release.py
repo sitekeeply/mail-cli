@@ -81,7 +81,11 @@ def freeze(*, dest=BIN, onefile=True):
     # Remove debug symbols from the builder's copies of ELF libraries before freezing.
     # Stripping the final onefile executable would destroy its appended archive.
     platform_options = ["--strip"] if sys.platform == "linux" else []
-    for name, entry in PROGRAMS.items():
+    programs = dict(PROGRAMS)
+    if os.name == "nt":
+        programs["mail-cli-gui"] = "mail_gui.py"
+        shutil.copyfile(ROOT / "packaging/mail-cli.ico", dest / "mail-cli.ico")
+    for name, entry in programs.items():
         subprocess.run(
             [
                 sys.executable,
@@ -91,6 +95,7 @@ def freeze(*, dest=BIN, onefile=True):
                 "--noconfirm",
                 "--noupx",
                 *platform_options,
+                *(["--noconsole", "--icon", str(ROOT / "packaging/mail-cli.ico")] if name.endswith("-gui") else []),
                 "--clean",
                 "--log-level",
                 "WARN",
@@ -118,6 +123,8 @@ def freeze(*, dest=BIN, onefile=True):
 def portable(target, output):
     windows = target.startswith("windows-")
     files = [BIN / (name + (".exe" if windows else "")) for name in PROGRAMS]
+    if windows:
+        files += [BIN / "mail-cli-gui.exe", BIN / "mail-cli.ico"]
     files += [ROOT / "README.md", ROOT / "VERSION", ROOT / "env.example"]
     files += [ROOT / "packaging/install.ps1" if windows else ROOT / "install.sh"]
     folder = f"mail-cli-v{VERSION}-{target}"
