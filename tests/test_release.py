@@ -44,7 +44,7 @@ class Release(unittest.TestCase):
                     path = self.temp / builder.asset_names(target)[0]
                     builder.portable(target, path)
                     folder = f"mail-cli-v{VERSION}-{target}"
-                    names = {"VERSION", "env.example", "README.md"}
+                    names = {"VERSION", "env.example", "README.md", "README.zh-CN.md"}
                     if target.startswith("windows"):
                         names.update(["install.ps1", "mail-cli.exe", "mail-cli-mcp.exe", "mail-cli-gui.exe", "mail-cli.ico"])
                         with zipfile.ZipFile(path) as archive:
