@@ -1,297 +1,323 @@
 #!/usr/bin/env python3
-"""mail-cli: small CLI for a Feishu mailbox via IMAP/SMTP.
+"""Command line interface for mail-cli."""
 
-Stdlib only. Credentials come from an env file (never hardcode):
-  ~/.config/mail-cli/env   (preferred)
-  /etc/mail-cli.env        (fallback)
-Keys: MAIL_USER, MAIL_PASS (the IMAP/SMTP password from Feishu admin),
-optional MAIL_IMAP_HOST/PORT, MAIL_SMTP_HOST/PORT, MAIL_SMTP_MODE (ssl|starttls).
-Real environment variables override the file.
-"""
 import argparse
-import email
-import email.policy
-import imaplib
+import getpass
 import json
-import os
-import smtplib
-import ssl
 import sys
-from email.header import decode_header, make_header
-from email.message import EmailMessage
-from email.utils import formatdate, parseaddr
+from email.utils import parseaddr
+from pathlib import Path
 
-ENV_PATHS = [
-    os.path.expanduser("~/.config/mail-cli/env"),
-    "/etc/mail-cli.env",
-]
-DEFAULTS = {
-    "MAIL_USER": "",
-    "MAIL_IMAP_HOST": "imap.feishu.cn",
-    "MAIL_IMAP_PORT": "993",
-    "MAIL_SMTP_HOST": "smtp.feishu.cn",
-    "MAIL_SMTP_PORT": "465",
-    "MAIL_SMTP_MODE": "ssl",  # ssl (465) | starttls (587)
-}
+from mail_config import (
+    VERSION,
+    list_accounts,
+    remove_account,
+    save_account,
+    show_account,
+    use_account,
+)
+from mail_service import (
+    MAIL_ERRORS,
+    error_message,
+    list_mail,
+    read_mail,
+    search_mail,
+    send_mail,
+    whoami,
+)
+from mail_templates import (
+    list_templates,
+    remove_template,
+    render_template,
+    save_template,
+    show_template,
+)
 
 
-def load_config():
-    cfg = dict(DEFAULTS)
-    for path in ENV_PATHS:
-        if os.path.isfile(path):
-            with open(path, encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if not line or line.startswith("#") or "=" not in line:
-                        continue
-                    k, v = line.split("=", 1)
-                    cfg[k.strip()] = v.strip().strip('"').strip("'")
-            break
-    for k in list(cfg) + ["MAIL_PASS"]:
-        if os.environ.get(k):
-            cfg[k] = os.environ[k]
-    if not cfg.get("MAIL_USER") or not cfg.get("MAIL_PASS") or cfg["MAIL_PASS"].startswith("REPLACE_WITH"):
-        sys.exit(
-            "MAIL_PASS not set. Create ~/.config/mail-cli/env "
-            "(see env.example) with MAIL_USER and MAIL_PASS "
-            "(Feishu IMAP/SMTP password). chmod 600 it."
+def _output_flags(parser, account=False):
+    # A subcommand must not overwrite flags already parsed before it.
+    parser.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print JSON")
+    if account:
+        parser.add_argument(
+            "-a",
+            "--account",
+            metavar="NAME",
+            default=argparse.SUPPRESS,
+            help="override MAIL_ACCOUNT and the saved default",
         )
-    return cfg
 
 
-def imap_connect(cfg):
-    ctx = ssl.create_default_context()
-    conn = imaplib.IMAP4_SSL(cfg["MAIL_IMAP_HOST"], int(cfg["MAIL_IMAP_PORT"]),
-                             ssl_context=ctx, timeout=30)
-    conn.login(cfg["MAIL_USER"], cfg["MAIL_PASS"])
-    return conn
+def _body_flags(parser, required=False):
+    group = parser.add_mutually_exclusive_group(required=required)
+    group.add_argument("--body", help="plain text body")
+    group.add_argument("--body-file", metavar="PATH", help="UTF-8 text file, or - for stdin")
 
 
-def _decode(value):
-    if not value:
-        return ""
-    try:
-        return str(make_header(decode_header(value)))
-    except Exception:
-        return value
+def _var_flag(parser):
+    parser.add_argument(
+        "--var",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="template variable, repeat for multiple variables",
+    )
 
 
-def _fetch_headers(conn, uids):
-    out = []
-    for uid in uids:
-        typ, data = conn.uid(
-            "fetch", uid,
-            "(FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
-        if typ != "OK" or not data or data[0] is None:
-            continue
-        raw = data[0][1] if isinstance(data[0], tuple) else b""
-        msg = email.message_from_bytes(raw, policy=email.policy.default)
-        flags = data[0][0].decode(errors="ignore") if isinstance(data[0], tuple) else ""
-        out.append({
-            "uid": uid.decode() if isinstance(uid, bytes) else str(uid),
-            "from": _decode(str(msg.get("From", ""))),
-            "subject": _decode(str(msg.get("Subject", "(no subject)"))),
-            "date": str(msg.get("Date", "")),
-            "unread": "\\Seen" not in flags,
-        })
-    return out
-
-
-def list_mail(limit=20, unread=False, folder="INBOX"):
-    cfg = load_config()
-    conn = imap_connect(cfg)
-    try:
-        conn.select(folder, readonly=True)
-        typ, data = conn.uid("search", None, "UNSEEN" if unread else "ALL")
-        if typ != "OK":
-            return []
-        uids = data[0].split() if data and data[0] else []
-        uids = uids[-limit:][::-1]  # newest first
-        return _fetch_headers(conn, uids)
-    finally:
-        try:
-            conn.logout()
-        except Exception:
-            pass
-
-
-def read_mail(uid, folder="INBOX"):
-    cfg = load_config()
-    conn = imap_connect(cfg)
-    try:
-        conn.select(folder, readonly=True)
-        typ, data = conn.uid("fetch", str(uid), "(BODY.PEEK[])")
-        if typ != "OK" or not data or data[0] is None:
-            raise SystemExit(f"uid {uid} not found in {folder}")
-        raw = data[0][1]
-        msg = email.message_from_bytes(raw, policy=email.policy.default)
-        body = ""
-        if msg.is_multipart():
-            part = msg.get_body(preferencelist=("plain", "html"))
-            if part is not None:
-                body = part.get_content()
-        else:
-            try:
-                body = msg.get_content()
-            except Exception:
-                payload = msg.get_payload(decode=True) or b""
-                body = payload.decode(errors="replace")
-        atts = [p.get_filename() for p in msg.iter_attachments()
-                if p.get_filename()]
-        return {
-            "uid": str(uid),
-            "from": _decode(str(msg.get("From", ""))),
-            "to": _decode(str(msg.get("To", ""))),
-            "subject": _decode(str(msg.get("Subject", "(no subject)"))),
-            "date": str(msg.get("Date", "")),
-            "body": body.strip(),
-            "attachments": atts,
-        }
-    finally:
-        try:
-            conn.logout()
-        except Exception:
-            pass
-
-
-def search_mail(keyword, limit=20, folder="INBOX"):
-    cfg = load_config()
-    conn = imap_connect(cfg)
-    try:
-        conn.select(folder, readonly=True)
-        # TEXT searches headers+body; quote-escape the keyword.
-        kw = keyword.replace("\\", "\\\\").replace('"', '\\"')
-        typ, data = conn.uid("search", None, f'TEXT "{kw}"')
-        if typ != "OK":
-            return []
-        uids = data[0].split() if data and data[0] else []
-        uids = uids[-limit:][::-1]
-        return _fetch_headers(conn, uids)
-    finally:
-        try:
-            conn.logout()
-        except Exception:
-            pass
-
-
-def send_mail(to, subject, body, cc=None):
-    cfg = load_config()
-    msg = EmailMessage()
-    msg["From"] = cfg["MAIL_USER"]
-    msg["To"] = to
-    if cc:
-        msg["Cc"] = cc
-    msg["Subject"] = subject
-    msg["Date"] = formatdate(localtime=True)
-    msg.set_content(body)
-    ctx = ssl.create_default_context()
-    host, port = cfg["MAIL_SMTP_HOST"], int(cfg["MAIL_SMTP_PORT"])
-    if cfg.get("MAIL_SMTP_MODE", "ssl").lower() == "starttls":
-        with smtplib.SMTP(host, port, timeout=30) as s:
-            s.starttls(context=ctx)
-            s.login(cfg["MAIL_USER"], cfg["MAIL_PASS"])
-            s.send_message(msg)
+def _management_parser(sub, kind):
+    is_account = kind == "account"
+    description = (
+        "Configure IMAP and SMTP separately. No host, port or SMTP mode is inferred."
+        if is_account
+        else "Manage plain text templates with {{name}} placeholders."
+    )
+    group = sub.add_parser(kind, help=f"manage {kind}s", description=description)
+    _output_flags(group)
+    actions = group.add_subparsers(dest="action", required=True)
+    commands = {
+        "list": f"list {kind}s",
+        "show": "show settings without the password" if is_account else "show template text and variables",
+        "add": f"create a new {kind}",
+        "update": f"change settings for an existing {kind}",
+        "remove": f"delete this local {kind}",
+    }
+    if is_account:
+        commands["use"] = "set the saved default account"
     else:
-        with smtplib.SMTP_SSL(host, port, context=ctx, timeout=30) as s:
-            s.login(cfg["MAIL_USER"], cfg["MAIL_PASS"])
-            s.send_message(msg)
-    return {"sent_to": to, "subject": subject}
+        commands["render"] = "preview a template locally, without an account"
+    for action, help_text in commands.items():
+        cmd = actions.add_parser(action, help=help_text)
+        _output_flags(cmd)
+        if action == "list":
+            continue
+        if is_account and action == "show":
+            cmd.add_argument("name", nargs="?", help="defaults to the selected account")
+        else:
+            cmd.add_argument("name")
+        if action == "render":
+            _var_flag(cmd)
+        if action not in ("add", "update"):
+            continue
+        if is_account:
+            cmd.add_argument("--user", required=action == "add", help="mailbox address")
+            auth = cmd.add_mutually_exclusive_group()
+            auth.add_argument(
+                "--password-stdin", action="store_true", help="read one password line from stdin"
+            )
+            auth.add_argument(
+                "--password-env", metavar="VAR", help="store a reference to an environment variable"
+            )
+            auth.add_argument(
+                "--password-prompt", action="store_true", help="prompt for a new password (default for add)"
+            )
+            cmd.add_argument("--imap-host", help="server for reading mail over TLS")
+            cmd.add_argument("--imap-port", type=int, help="required for IMAP")
+            cmd.add_argument("--smtp-host", help="server for sending mail")
+            cmd.add_argument("--smtp-port", type=int, help="required for SMTP")
+            cmd.add_argument("--smtp-mode", choices=("ssl", "starttls"), help="required for SMTP")
+            cmd.add_argument("--default", action="store_true", help="make this the default account")
+        else:
+            cmd.add_argument("--subject", required=action == "add")
+            _body_flags(cmd, required=action == "add")
 
 
-def whoami():
-    cfg = load_config()
-    conn = imap_connect(cfg)
-    try:
-        typ, data = conn.select("INBOX", readonly=True)
-        total = int(data[0]) if typ == "OK" and data and data[0] else 0
-        typ, data = conn.uid("search", None, "UNSEEN")
-        unread = len(data[0].split()) if typ == "OK" and data and data[0] else 0
-        return {"user": cfg["MAIL_USER"], "imap": f'{cfg["MAIL_IMAP_HOST"]}:{cfg["MAIL_IMAP_PORT"]}',
-                "inbox_total": total, "unread": unread, "login": "ok"}
-    finally:
-        try:
-            conn.logout()
-        except Exception:
-            pass
+def parser():
+    root = argparse.ArgumentParser(
+        prog="mail-cli", description="Multi-account IMAP/SMTP mail with message templates"
+    )
+    root.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
+    _output_flags(root, account=True)
+    sub = root.add_subparsers(dest="cmd", required=True)
+    _management_parser(sub, "account")
+    _management_parser(sub, "template")
+    for name, help_text in (
+        ("list", "list recent mail, newest first"),
+        ("read", "read a UID without marking it read"),
+        ("search", "search mail headers and body"),
+    ):
+        cmd = sub.add_parser(name, help=help_text)
+        _output_flags(cmd, account=True)
+        cmd.add_argument("--folder", default="INBOX")
+        if name == "read":
+            cmd.add_argument("uid")
+        else:
+            cmd.add_argument("--limit", type=int, default=20)
+        if name == "list":
+            cmd.add_argument("--unread", action="store_true")
+        if name == "search":
+            cmd.add_argument("keyword")
+    login = sub.add_parser("whoami", aliases=["test"], help="test login and show inbox counts")
+    _output_flags(login, account=True)
+    send = sub.add_parser(
+        "send",
+        help="send plain text or a template, or preview with --dry-run",
+        description="Provide --subject with --body or --body-file, or use --template. "
+        "Add --dry-run to preview without sending.",
+    )
+    _output_flags(send, account=True)
+    send.add_argument("--to", required=True, help="one or more comma-separated email addresses")
+    send.add_argument("--cc", help="comma-separated copy recipients")
+    send.add_argument("--subject", help="subject for a plain text message")
+    _body_flags(send)
+    send.add_argument("--template", metavar="NAME", help="use a saved subject and body")
+    _var_flag(send)
+    send.add_argument("--dry-run", action="store_true", help="preview locally, without SMTP")
+    return root
 
 
-def _print_list(rows, as_json):
-    if as_json:
-        print(json.dumps(rows, ensure_ascii=False, indent=2))
-        return
-    if not rows:
-        print("(no mail)")
-        return
-    for r in rows:
-        mark = "*" if r["unread"] else " "
-        print(f'{mark} uid={r["uid"]:<8} {r["date"][:31]:<31} '
-              f'{parseaddr(r["from"])[1] or r["from"]:<32} {r["subject"]}')
+def _body(args):
+    if args.body_file == "-":
+        return sys.stdin.read()
+    if args.body_file is not None:
+        return Path(args.body_file).read_text(encoding="utf-8-sig")
+    return args.body
+
+
+def _variables(args):
+    result = {}
+    for value in args.var:
+        key, eq, text = value.partition("=")
+        if not eq or not key or key in result:
+            raise ValueError("use --var KEY=VALUE once per variable")
+        result[key] = text
+    return result
+
+
+def _account(args, account):
+    if args.action == "list":
+        return list_accounts()
+    if args.action == "show":
+        return show_account(args.name or account)
+    if args.action == "use":
+        return use_account(args.name)
+    if args.action == "remove":
+        return remove_account(args.name)
+
+    fields = ("user", "imap_host", "imap_port", "smtp_host", "smtp_port", "smtp_mode", "password_env")
+    options = {key: getattr(args, key) for key in fields if getattr(args, key) is not None}
+    if args.password_stdin:
+        options["password"] = sys.stdin.readline().rstrip("\r\n")
+    elif args.password_prompt or (args.action == "add" and args.password_env is None):
+        if not sys.stdin.isatty():
+            raise ValueError("use --password-stdin or --password-env VAR outside a terminal")
+        options["password"] = getpass.getpass("IMAP/SMTP password: ")
+    if not options and not args.default:
+        raise ValueError("provide an account setting to update")
+    return save_account(args.name, update=args.action == "update", default=args.default, **options)
+
+
+def _template(args):
+    if args.action == "list":
+        return list_templates()
+    if args.action == "show":
+        return show_template(args.name)
+    if args.action == "remove":
+        return remove_template(args.name)
+    if args.action == "render":
+        return render_template(args.name, _variables(args))
+    return save_template(args.name, subject=args.subject, body=_body(args), update=args.action == "update")
+
+
+def run(args):
+    account = getattr(args, "account", None)
+    if args.cmd == "account":
+        return _account(args, account)
+    if args.cmd == "template":
+        return _template(args)
+    if args.cmd == "list":
+        return list_mail(args.limit, args.unread, args.folder, account)
+    if args.cmd == "read":
+        return read_mail(args.uid, args.folder, account)
+    if args.cmd == "search":
+        return search_mail(args.keyword, args.limit, args.folder, account)
+    if args.cmd in ("whoami", "test"):
+        return whoami(account)
+    if args.cmd == "send":
+        return send_mail(
+            args.to,
+            args.subject,
+            _body(args),
+            args.cc,
+            account,
+            template=args.template,
+            variables=_variables(args),
+            dry_run=args.dry_run,
+        )
+    raise ValueError("unknown command")
+
+
+def display(args, result):
+    if getattr(args, "json", False):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd in ("list", "search"):
+        if not result:
+            print("(no mail)")
+        for row in result:
+            mark = "*" if row["unread"] else " "
+            print(
+                f"{mark} uid={row['uid']:<8} {row['date'][:31]:<31} "
+                f"{parseaddr(row['from'])[1] or row['from']:<32} {row['subject']}"
+            )
+    elif args.cmd in ("whoami", "test"):
+        print(
+            f"{result['user']} via {result['imap']}: login ok, "
+            f"inbox {result['inbox_total']} total, {result['unread']} unread"
+        )
+    elif args.cmd == "send" and not args.dry_run:
+        if result.get("refused"):
+            print("Partial delivery. Refused recipients:", ", ".join(result["refused"]), file=sys.stderr)
+        else:
+            print(f"sent to {result['sent_to']}: {result['subject']}")
+    elif args.cmd == "read" or args.cmd == "send":
+        if args.cmd == "send":
+            print(f"Dry run (account: {result['account']}, not sent)")
+        for field in ("from", "to", "cc", "date"):
+            if result.get(field):
+                print(f"{field.title()}: {result[field]}")
+        print(f"Subject: {result['subject']}\n\n{result['body']}")
+        if result.get("attachments"):
+            print("\nAttachments:", ", ".join(result["attachments"]))
+    elif args.action == "remove":
+        print(f"Removed {args.cmd} {result['removed']}")
+    elif args.cmd == "account":
+        if not result:
+            print("(no accounts)")
+        for row in result if args.action == "list" else [result]:
+            mark = "*" if row["default"] else " "
+            print(f"{mark} {row['name']}  {row['user']}")
+            if args.action != "list":
+                for protocol in ("imap", "smtp"):
+                    fields = ("host", "port", "mode") if protocol == "smtp" else ("host", "port")
+                    settings = [f"{k}={row[protocol + '_' + k]}" for k in fields if protocol + "_" + k in row]
+                    if settings:
+                        print(f"  {protocol.upper()} {', '.join(settings)}")
+                print(f"  password source: {row['password_source']}")
+    elif args.action == "list":
+        if not result:
+            print("(no templates)")
+        for row in result:
+            print(f"{row['name']}  {row['subject']}  {', '.join(row['variables'])}")
+    else:
+        if "name" in result:
+            print(f"Template: {result['name']}\nVariables: {', '.join(result['variables'])}")
+        print(f"Subject: {result['subject']}\n\n{result['body']}")
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="mail-cli",
-                                description="Feishu IMAP/SMTP mail CLI")
-    p.add_argument("--json", action="store_true", help="JSON output")
-    sub = p.add_subparsers(dest="cmd", required=True)
-
-    pl = sub.add_parser("list", help="list recent mail (newest first)")
-    pl.add_argument("--limit", type=int, default=20)
-    pl.add_argument("--unread", action="store_true")
-    pl.add_argument("--folder", default="INBOX")
-
-    pr = sub.add_parser("read", help="read one mail by uid")
-    pr.add_argument("uid")
-    pr.add_argument("--folder", default="INBOX")
-
-    ps = sub.add_parser("search", help="search mail by keyword (headers+body)")
-    ps.add_argument("keyword")
-    ps.add_argument("--limit", type=int, default=20)
-    ps.add_argument("--folder", default="INBOX")
-
-    pw = sub.add_parser("whoami", help="login check + inbox counts")
-    pw2 = sub.add_parser("test", help="alias of whoami")
-
-    pse = sub.add_parser("send", help="send mail (explicit invocation only)")
-    pse.add_argument("--to", required=True)
-    pse.add_argument("--subject", required=True)
-    pse.add_argument("--body-file", required=True,
-                     help="file containing the body text ('-' for stdin)")
-    pse.add_argument("--cc")
-
-    args = p.parse_args(argv)
+    args = parser().parse_args(argv)
     try:
-        if args.cmd == "list":
-            _print_list(list_mail(args.limit, args.unread, args.folder), args.json)
-        elif args.cmd == "read":
-            r = read_mail(args.uid, args.folder)
-            if args.json:
-                print(json.dumps(r, ensure_ascii=False, indent=2))
-            else:
-                print(f'From: {r["from"]}\nTo: {r["to"]}\nDate: {r["date"]}\n'
-                      f'Subject: {r["subject"]}\n')
-                print(r["body"])
-                if r["attachments"]:
-                    print("\nAttachments:", ", ".join(r["attachments"]))
-        elif args.cmd == "search":
-            _print_list(search_mail(args.keyword, args.limit, args.folder), args.json)
-        elif args.cmd in ("whoami", "test"):
-            r = whoami()
-            print(json.dumps(r, ensure_ascii=False, indent=2) if args.json
-                  else f'{r["user"]} via {r["imap"]}: login ok, '
-                       f'inbox {r["inbox_total"]} total, {r["unread"]} unread')
-        elif args.cmd == "send":
-            body = sys.stdin.read() if args.body_file == "-" else \
-                open(args.body_file, encoding="utf-8").read()
-            r = send_mail(args.to, args.subject, body, args.cc)
-            print(json.dumps(r, ensure_ascii=False) if args.json
-                  else f'sent to {r["sent_to"]}: {r["subject"]}')
-    except imaplib.IMAP4.error as e:
-        sys.exit(f"IMAP error: {e} (check MAIL_PASS is the IMAP/SMTP password, "
-                 "IMAP/SMTP service enabled in Feishu admin)")
-    except smtplib.SMTPException as e:
-        sys.exit(f"SMTP error: {e}")
-    return 0
+        result = run(args)
+        display(args, result)
+        return 1 if isinstance(result, dict) and result.get("refused") else 0
+    except MAIL_ERRORS as exc:
+        print(f"mail-cli: {error_message(exc)}", file=sys.stderr)
+        return 1
+    except (EOFError, KeyboardInterrupt):
+        print("mail-cli: cancelled", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.reconfigure(encoding="utf-8")
     sys.exit(main())

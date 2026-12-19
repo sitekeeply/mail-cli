@@ -1,31 +1,25 @@
 #!/usr/bin/env bash
-# Install mail-cli CLI + MCP server. No pip needed (stdlib only).
+# Offline install from an extracted archive or a local build.
 set -euo pipefail
-SRC="$(cd "$(dirname "$0")" && pwd)"
-DEST="${MAIL_CLI_HOME:-$HOME/.local/lib/mail-cli}"
-BIN="${MAIL_CLI_BIN:-$HOME/.local/bin}"
-
-mkdir -p "$DEST" "$BIN" "$HOME/.config/mail-cli"
-cp "$SRC/mail_cli.py" "$SRC/mail_mcp.py" "$DEST/"
-chmod +x "$DEST/mail_cli.py" "$DEST/mail_mcp.py"
-
-cat > "$BIN/mail-cli" <<EOF
-#!/usr/bin/env bash
-exec python3 "$DEST/mail_cli.py" "\$@"
-EOF
-cat > "$BIN/mail-cli-mcp" <<EOF
-#!/usr/bin/env bash
-cd "$DEST" && exec python3 "$DEST/mail_mcp.py" "\$@"
-EOF
-chmod +x "$BIN/mail-cli" "$BIN/mail-cli-mcp"
-
-ENV_FILE="$HOME/.config/mail-cli/env"
-if [ ! -f "$ENV_FILE" ]; then
-  cp "$SRC/env.example" "$ENV_FILE"
-  chmod 600 "$ENV_FILE"
-  echo "Created $ENV_FILE — edit it and set MAIL_PASS (Feishu IMAP/SMTP password)."
-else
-  echo "$ENV_FILE already exists, left untouched."
+src="$(cd "$(dirname "$0")" && pwd)"
+bin="${MAIL_CLI_BIN:-$HOME/.local/bin}"
+if [[ ! -f "$src/mail-cli" && -d "$src/dist/bin" ]]; then
+  src="$src/dist/bin"
 fi
-echo "Installed: $BIN/mail-cli, $BIN/mail-cli-mcp"
-echo "Next: fill MAIL_PASS in $ENV_FILE, then run: mail-cli whoami"
+for name in mail-cli mail-cli-mcp; do
+  if [[ ! -f "$src/$name" ]]; then
+    echo "Missing $name. Extract the matching release archive or build it first (see README.md)." >&2
+    exit 1
+  fi
+done
+mkdir -p "$bin"
+for name in mail-cli mail-cli-mcp; do
+  if [[ ! "$src/$name" -ef "$bin/$name" ]]; then
+    install -m 755 "$src/$name" "$bin/$name"
+  fi
+done
+echo "Installed $bin/mail-cli and $bin/mail-cli-mcp"
+case ":${PATH}:" in
+  *":$bin:"*) ;;
+  *) echo "Add $bin to your PATH to run mail-cli." ;;
+esac

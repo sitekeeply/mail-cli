@@ -1,0 +1,3 @@
+# Used only by the release builder. No pip invocation in a release or installer.
+pyinstaller==6.22.3
+certifi==2026.11.20
