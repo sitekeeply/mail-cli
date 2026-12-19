@@ -41,3 +41,14 @@ jobs:
       - run: python packaging/build_release.py --target windows-x64 --native
       - name: Verify installed GUI, CLI and background MCP using the MSI
         run: pwsh -NoProfile -File packaging/test-msi.ps1 -Name mail-cli
+  macos-mcp:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - run: python -m unittest discover -s tests -p test_local_mcp.py -v
