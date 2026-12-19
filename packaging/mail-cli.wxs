@@ -5,7 +5,6 @@
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of mail-cli is already installed." />
     <MediaTemplate EmbedCab="yes" />
-    <Icon Id="MailIcon" SourceFile="$(var.BinDir)\mail-cli.ico" />
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="DesktopFolder" />
       <Directory Id="ProgramFiles64Folder">
@@ -17,7 +16,7 @@
           </Component>
           <Component Id="Gui" Guid="*" Win64="yes">
             <File Id="MailGui" Source="$(var.BinDir)\mail-cli-gui.exe" KeyPath="yes">
-              <Shortcut Id="MailDesktop" Advertise="yes" Directory="DesktopFolder" Name="mail-cli" WorkingDirectory="INSTALLDIR" Icon="MailIcon" />
+              <Shortcut Id="MailDesktop" Advertise="yes" Directory="DesktopFolder" Name="mail-cli" WorkingDirectory="INSTALLDIR" />
             </File>
           </Component>
           <Component Id="GuiIcon" Guid="*" Win64="yes">
