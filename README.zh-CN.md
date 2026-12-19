@@ -10,11 +10,11 @@
 
 预编译程序是目标平台的原生可执行文件：Windows PE、macOS Mach-O、Linux ELF。运行库已随包分发，无需装 Python、pip 或虚拟环境。
 
-无需登录：在[公开 Releases](https://github.com/sitekeeply/mail-cli/releases)选择版本与架构；可用同版本的 [SHA256SUMS](https://github.com/sitekeeply/mail-cli/releases/download/0.0.1/SHA256SUMS) 校验。以下示例固定为 0.0.1。
+无需登录：在[公开 Releases](https://github.com/sitekeeply/mail-cli/releases)选择版本与架构；可用同版本的 [SHA256SUMS](https://github.com/sitekeeply/mail-cli/releases/latest/download/SHA256SUMS) 校验。下方命令会自动读取最新版 tag。
 
 ### Windows x64 · MSI
 
-[下载并双击 mail-cli-0.0.1-x64.msi](https://github.com/sitekeeply/mail-cli/releases/download/0.0.1/mail-cli-0.0.1-x64.msi)。安装器设置 PATH 并创建带图标的桌面 GUI 快捷方式。安装后打开新的 cmd 或 PowerShell：
+[下载最新版](https://github.com/sitekeeply/mail-cli/releases/latest)中的 `mail-cli-<版本>-x64.msi` 并双击。安装器设置 PATH 并创建带图标的桌面 GUI 快捷方式。安装后打开新的 cmd 或 PowerShell：
 
 ```text
 mail-cli --version
@@ -40,8 +40,11 @@ mail-cli --help
 以下是 x86-64；ARM64 选 `arm64.deb`。
 
 ```bash
-curl -fLO "https://github.com/sitekeeply/mail-cli/releases/download/0.0.1/mail-cli_0.0.1_amd64.deb"
-sudo apt install ./mail-cli_0.0.1_amd64.deb
+repo="https://github.com/sitekeeply/mail-cli"
+release="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$repo/releases/latest")"
+version="${release##*/}"
+curl -fLO "$repo/releases/download/$version/mail-cli_${version}_amd64.deb"
+sudo apt install "./mail-cli_${version}_amd64.deb"
 mail-cli --version
 mail-cli --help
 ```
@@ -51,8 +54,11 @@ mail-cli --help
 ARM64 请选择 `aarch64.rpm`。
 
 ```bash
-curl -fLO "https://github.com/sitekeeply/mail-cli/releases/download/0.0.1/mail-cli-0.0.1-1.x86_64.rpm"
-sudo dnf install ./mail-cli-0.0.1-1.x86_64.rpm
+repo="https://github.com/sitekeeply/mail-cli"
+release="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$repo/releases/latest")"
+version="${release##*/}"
+curl -fLO "$repo/releases/download/$version/mail-cli-${version}-1.x86_64.rpm"
+sudo dnf install "./mail-cli-${version}-1.x86_64.rpm"
 mail-cli --version
 mail-cli --help
 ```
@@ -63,7 +69,7 @@ mail-cli --help
 
 ## Agent Skill 与 MCP
 
-先安装 CLI，再在 Codex 项目内运行 `gh skill install sitekeeply/mail-cli skills/mail-cli --agent codex --scope project`。要固定版本可加 `--pin 0.0.1`。详见 [SKILLS.md](SKILLS.md)。MCP 以 `mail-cli-mcp` 为 stdio 命令，无需常驻服务。
+先安装 CLI，再在 Codex 项目内运行 `gh skill install sitekeeply/mail-cli skills/mail-cli --agent codex --scope project`。要固定版本可加 `--pin <release-tag>`。详见 [SKILLS.md](SKILLS.md)。MCP 以 `mail-cli-mcp` 为 stdio 命令，无需常驻服务。
 
 ## 发布
 
