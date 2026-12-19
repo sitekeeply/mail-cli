@@ -8,15 +8,62 @@
 
 ## 安装
 
-使用有仓库权限的 GitHub 账号打开[私有发布页](https://github.com/sitekeeply/mail-cli/releases)。按系统和 CPU 架构下载，用 `SHA256SUMS` 校验。
+发布包包含各平台独立可执行文件（Windows PE、macOS Mach-O、Linux ELF）。Python 运行库已内置，日常安装和运行无需单独安装 Python、pip，也不用建虚拟环境。
 
-- **Windows：**完整解压 ZIP，在该目录打开 PowerShell，运行 `.\install.ps1`。新开 cmd 或 PowerShell，运行 `mail-cli --version`。桌面的 **mail-cli** 快捷方式打开管理 GUI。未签名的软件可能显示 Windows SmartScreen 提示。 x64 也可用 MSI 安装。
+[私有 Releases](https://github.com/sitekeeply/mail-cli/releases)：先用有仓库权限的 GitHub 账号登录。附件的 SHA-256 校验见同一 Release 的 `SHA256SUMS`。
 
-- **macOS（Homebrew）：**准备 Homebrew 和 Python 3，用已登录的 GitHub CLI 执行 `gh repo clone sitekeeply/mail-cli`，然后 `cd mail-cli` 和 `bash packaging/brew-install.sh 0.0.1`。脚本下载并校验私有附件，走本机 tap，不公开任何文件。
+### Windows x64 · MSI
 
-- **Debian / Ubuntu（apt）：**下载对应 DEB，运行 `sudo apt install ./mail-cli_0.0.1_amd64.deb`（换成实际下载的文件名）。
+下载并双击 **mail-cli-0.0.1-x64.msi**，按安装界面操作。安装器将 CLI 加入系统 PATH，并创建带图标的桌面 **mail-cli** 快捷方式，双击打开 GUI。也可在下载目录用 PowerShell 安装：
 
-- **RPM 系：**用 `sudo dnf install ./mail-cli-0.0.1-1.x86_64.rpm` 安装对应架构的 RPM。
+```powershell
+msiexec.exe /i ".\mail-cli-0.0.1-x64.msi"
+```
+
+安装完新开 cmd 或 PowerShell 验证：
+
+```text
+mail-cli --version
+mail-cli --help
+```
+
+另外提供 Windows x64 ZIP；mail-cli 的 Windows ARM64 提供 ZIP 而非 MSI。完整解压后可运行 `.\install.ps1` 做当前用户安装。安装包未签名，Windows 可能提示。
+
+### macOS · Homebrew (Apple Silicon / Intel)
+
+需要 Homebrew 和拥有仓库权限的 GitHub CLI。脚本从私有 Release 下载、校验并用本机 Homebrew 安装，不创建公有 tap。
+
+```bash
+gh auth status
+gh repo clone sitekeeply/mail-cli
+cd mail-cli
+bash packaging/brew-install.sh 0.0.1
+mail-cli --version
+mail-cli --help
+```
+
+### Linux · Debian / Ubuntu (APT)
+
+下载与系统架构一致的 DEB。下例为 x86-64：
+
+```bash
+gh auth status
+gh release download 0.0.1 -R sitekeeply/mail-cli -p mail-cli_0.0.1_amd64.deb
+sudo apt install ./mail-cli_0.0.1_amd64.deb
+mail-cli --version
+mail-cli --help
+```
+
+### Linux · Fedora / RHEL (DNF)
+
+```bash
+gh release download 0.0.1 -R sitekeeply/mail-cli -p mail-cli-0.0.1-1.x86_64.rpm
+sudo dnf install ./mail-cli-0.0.1-1.x86_64.rpm
+mail-cli --version
+mail-cli --help
+```
+
+ARM64 可以在 Releases 选用 `arm64.deb` 或 `aarch64.rpm` 附件。
 
 ## CLI 与 GUI
 

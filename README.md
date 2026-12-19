@@ -6,17 +6,64 @@ Manage multiple IMAP/SMTP accounts from a CLI or MCP. Read messages, create plai
 
 Detailed command and configuration examples: [Mail command reference (Chinese)](USAGE.zh-CN.md).
 
-## Install
+## Installation
 
-Use a GitHub account with access to the private [releases](https://github.com/sitekeeply/mail-cli/releases). Match the OS and CPU architecture, then check the asset against `SHA256SUMS`.
+The releases contain native executables (Windows PE, macOS Mach-O, Linux ELF). The Python runtime is bundled; installing and running the binaries does not require Python, pip, or a virtual environment.
 
-- **Windows:** Extract the whole ZIP, open PowerShell in that folder, and run `.\install.ps1`. Open a new Command Prompt or PowerShell and run `mail-cli --version`. The desktop **mail-cli** shortcut opens the management GUI. Unsigned builds can show a Windows SmartScreen warning. The x64 MSI is an alternative.
+[Private releases](https://github.com/sitekeeply/mail-cli/releases): sign in to a GitHub account with repository access. Compare downloaded packages to the SHA-256 hashes in `SHA256SUMS`.
 
-- **macOS (Homebrew):** With Homebrew, Python 3, and an authenticated GitHub CLI, run `gh repo clone sitekeeply/mail-cli`, then `cd mail-cli` and `bash packaging/brew-install.sh 0.0.1`. The script verifies and installs the authenticated asset with a local tap; nothing is made public.
+### Windows x64 · MSI
 
-- **Debian / Ubuntu (apt):** Download the matching DEB and run `sudo apt install ./mail-cli_0.0.1_amd64.deb` (substitute the actual filename).
+Download and double-click **mail-cli-0.0.1-x64.msi**. The installer adds the CLI to the system PATH and creates an icon-bearing **mail-cli** desktop shortcut for the GUI. You can also launch the installer from PowerShell in your downloads directory:
 
-- **RPM:** Install the matching RPM with `sudo dnf install ./mail-cli-0.0.1-1.x86_64.rpm`.
+```powershell
+msiexec.exe /i ".\mail-cli-0.0.1-x64.msi"
+```
+
+After installation, open a new Command Prompt or PowerShell:
+
+```text
+mail-cli --version
+mail-cli --help
+```
+
+A Windows x64 ZIP is also available. Windows ARM64 is supplied as a ZIP, not MSI. Extract the whole ZIP and run `.\install.ps1` for a per-user install. Windows may prompt for these unsigned packages.
+
+### macOS · Homebrew (Apple Silicon / Intel)
+
+Requires Homebrew and an authenticated GitHub CLI with repository access. This downloads and verifies the private asset, then installs it via a local Homebrew tap.
+
+```bash
+gh auth status
+gh repo clone sitekeeply/mail-cli
+cd mail-cli
+bash packaging/brew-install.sh 0.0.1
+mail-cli --version
+mail-cli --help
+```
+
+### Linux · Debian / Ubuntu (APT)
+
+Download a DEB for your CPU architecture. Example for x86-64:
+
+```bash
+gh auth status
+gh release download 0.0.1 -R sitekeeply/mail-cli -p mail-cli_0.0.1_amd64.deb
+sudo apt install ./mail-cli_0.0.1_amd64.deb
+mail-cli --version
+mail-cli --help
+```
+
+### Linux · Fedora / RHEL (DNF)
+
+```bash
+gh release download 0.0.1 -R sitekeeply/mail-cli -p mail-cli-0.0.1-1.x86_64.rpm
+sudo dnf install ./mail-cli-0.0.1-1.x86_64.rpm
+mail-cli --version
+mail-cli --help
+```
+
+On ARM64, select the `arm64.deb` or `aarch64.rpm` asset from Releases.
 
 ## CLI and GUI
 

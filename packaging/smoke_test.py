@@ -105,6 +105,7 @@ def exercise(folder, env, windows):
         check(proc.returncode == 0, f"{args[0]} failed: {proc.stderr}")
         return proc.stdout.strip()
 
+    check("usage:" in run(cli, "--help").lower(), "CLI help unavailable without system Python")
     check(run(cli, "--version") == f"mail-cli {VERSION}", "CLI version mismatch")
     profile = json.loads(
         run(
@@ -184,6 +185,16 @@ def main():
         )
         subprocess.run(install, cwd=temp, env=env, check=True)
         check_binaries(source, installed, windows)
+        binary = installed / ("mail-cli.exe" if windows else "mail-cli")
+        if windows:
+            with binary.open("rb") as f:
+                check(f.read(2) == b"MZ", "not a Windows executable")
+                f.seek(60)
+                f.seek(int.from_bytes(f.read(4), "little"))
+                check(f.read(4) == b"PE\0\0", "not a Windows PE binary")
+        else:
+            described = subprocess.check_output(["file", str(binary)], text=True)
+            check(("ELF" if target.startswith("linux") else "Mach-O") in described, "wrong native executable format")
         if windows:
             check((temp / "mail-cli.lnk").is_file(), "desktop shortcut not generated")
             check(filecmp.cmp(source / "mail-cli.ico", installed / "mail-cli.ico", shallow=False), "GUI icon mismatch")
