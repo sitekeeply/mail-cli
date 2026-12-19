@@ -106,7 +106,9 @@ class Release(unittest.TestCase):
         self.assertEqual(root.findall(".//{*}CustomAction"), [])
         gui = root.find(".//{*}Shortcut")
         self.assertEqual(gui.attrib["Directory"], "DesktopFolder")
-        self.assertEqual(gui.attrib["Icon"], "MailIcon")
+        self.assertEqual(gui.attrib["Advertise"], "yes")
+        gui_file = root.find(".//{*}File[@Id='MailGui']")
+        self.assertIsNotNone(gui_file.find("{*}Shortcut"))
         files = root.findall(".//{*}File")
         self.assertCountEqual(
             [file.attrib["Source"].split("\\")[-1] for file in files], ["mail-cli.exe", "mail-cli-mcp.exe", "mail-cli-gui.exe", "mail-cli.ico"]
