@@ -19,7 +19,9 @@
             <File Id="MailGui" Source="$(var.BinDir)\mail-cli-gui.exe" KeyPath="yes">
               <Shortcut Id="MailDesktop" Directory="DesktopFolder" Name="mail-cli" WorkingDirectory="INSTALLDIR" Icon="MailIcon" />
             </File>
-            <File Id="MailIconFile" Source="$(var.BinDir)\mail-cli.ico" />
+          </Component>
+          <Component Id="GuiIcon" Guid="*" Win64="yes">
+            <File Id="MailIconFile" Source="$(var.BinDir)\mail-cli.ico" KeyPath="yes" />
           </Component>
           <Component Id="Mcp" Guid="*" Win64="yes">
             <File Id="MailMcp" Source="$(var.BinDir)\mail-cli-mcp.exe" KeyPath="yes" />
@@ -31,6 +33,7 @@
       <ComponentRef Id="Cli" />
       <ComponentRef Id="Mcp" />
       <ComponentRef Id="Gui" />
+      <ComponentRef Id="GuiIcon" />
     </Feature>
   </Product>
 </Wix>

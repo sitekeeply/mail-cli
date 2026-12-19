@@ -22,11 +22,13 @@ def check(condition, message):
 def unpack(archive, folder, windows):
     suffix = ".exe" if windows else ""
     files = {name + suffix for name in PROGRAMS}
-    files.update(["VERSION", "README.md", "env.example", "install.ps1" if windows else "install.sh"])
+    files.update(["VERSION", "README.md", "README.zh-CN.md", "env.example", "install.ps1" if windows else "install.sh"])
+    if windows:
+        files.update(["mail-cli-gui.exe", "mail-cli.ico"])
     expected = {f"{folder.name}/{name}" for name in files}
     if windows:
         with zipfile.ZipFile(archive) as z:
-            check(set(z.namelist()) == expected, "unexpected ZIP contents")
+            check(set(z.namelist()) == expected, f"unexpected ZIP contents: {set(z.namelist()) ^ expected}")
             z.extractall(folder.parent)
     else:
         with tarfile.open(archive) as tar:
@@ -176,12 +178,20 @@ def main():
         env.update(HOME=tmp, MAIL_CLI_BIN=str(installed), MAIL_CLI_CONFIG_DIR=str(temp / "config"))
         unpack(DIST / asset_names(target)[0], source, windows)
         install = (
-            ["pwsh", "-NoProfile", "-File", source / "install.ps1", "-NoPath", "-NoShortcut"]
+            ["pwsh", "-NoProfile", "-File", source / "install.ps1", "-Bin", installed, "-NoPath", "-ShortcutDirectory", temp]
             if windows
             else ["bash", source / "install.sh"]
         )
         subprocess.run(install, cwd=temp, env=env, check=True)
         check_binaries(source, installed, windows)
+        if windows:
+            check((temp / "mail-cli.lnk").is_file(), "desktop shortcut not generated")
+            check(filecmp.cmp(source / "mail-cli.ico", installed / "mail-cli.ico", shallow=False), "GUI icon mismatch")
+            check(filecmp.cmp(source / "mail-cli-gui.exe", installed / "mail-cli-gui.exe", shallow=False), "GUI binary mismatch")
+            command_env = {**env, "PATH": str(installed) + os.pathsep + env["PATH"]}
+            for command in (["cmd.exe", "/d", "/c", "mail-cli --version"], ["pwsh", "-NoProfile", "-Command", "mail-cli --version"]):
+                got = subprocess.check_output(command, cwd=temp, env=command_env, text=True, timeout=60)
+                check(got.strip() == f"mail-cli {VERSION}", "CLI missing from child shell PATH")
         if args.native:
             native_bin = check_native(target, temp, source)
             if native_bin:

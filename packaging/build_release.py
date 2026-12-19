@@ -125,7 +125,7 @@ def portable(target, output):
     files = [BIN / (name + (".exe" if windows else "")) for name in PROGRAMS]
     if windows:
         files += [BIN / "mail-cli-gui.exe", BIN / "mail-cli.ico"]
-    files += [ROOT / "README.md", ROOT / "VERSION", ROOT / "env.example"]
+    files += [ROOT / "README.md", ROOT / "README.zh-CN.md", ROOT / "VERSION", ROOT / "env.example"]
     files += [ROOT / "packaging/install.ps1" if windows else ROOT / "install.sh"]
     folder = f"mail-cli-v{VERSION}-{target}"
     if windows:
