@@ -33,23 +33,23 @@ PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 STRING = {"type": "string"}
 BOOLEAN = {"type": "boolean"}
 ACCOUNT = {"account": {"type": "string", "description": "Named account. Defaults to the selected account."}}
-FOLDER = {"folder": {"type": "string", "default": "INBOX"}}
-LIMIT = {"limit": {"type": "integer", "minimum": 1, "default": 20}}
-VARIABLES = {"type": "object", "additionalProperties": STRING}
+FOLDER = {"folder": {"type": "string", "default": "INBOX", "description": "IMAP folder name in the selected account; defaults to INBOX."}}
+LIMIT = {"limit": {"type": "integer", "minimum": 1, "default": 20, "description": "Maximum number of messages to return; defaults to 20."}}
+VARIABLES = {"type": "object", "additionalProperties": STRING, "description": "Object mapping template placeholder names to string values."}
 CONFIRM = {"type": "boolean", "const": True, "description": "Only set true after explicit user approval."}
 MESSAGE = {
     **ACCOUNT,
-    "to": STRING,
-    "cc": STRING,
-    "subject": STRING,
-    "body": STRING,
-    "template": STRING,
+    "to": {**STRING, "description": "Recipient addresses; separate multiple recipients with commas."},
+    "cc": {**STRING, "description": "Optional carbon-copy addresses, separated by commas."},
+    "subject": {**STRING, "description": "Literal email subject; supply with body when not using a template."},
+    "body": {**STRING, "description": "Plain-text email body; supply with subject when not using a template."},
+    "template": {**STRING, "description": "Saved template name; use with variables instead of a literal subject and body."},
     "variables": VARIABLES,
 }
 PROFILE = {
-    "name": STRING,
-    "user": STRING,
-    "default": BOOLEAN,
+    "name": {**STRING, "description": "Local saved account name."},
+    "user": {**STRING, "description": "Username used to sign in to the mail server."},
+    "default": {**BOOLEAN, "description": "Make this the default account when true."},
     "password_env": {
         "type": "string",
         "description": "A MAIL_CLI_PASSWORD_* variable name, never its value.",
@@ -114,33 +114,33 @@ class Server:
             "mail_list",
             "List messages, newest first. Does not mark mail as read.",
             list_mail,
-            {**ACCOUNT, **FOLDER, **LIMIT, "unread": BOOLEAN},
+            {**ACCOUNT, **FOLDER, **LIMIT, "unread": {**BOOLEAN, "description": "When true, list only unread messages. Defaults to false."}},
         )
         self._register(
             "mail_read",
             "Read a UID from mail_list or mail_search without marking it read.",
             read_mail,
-            {**ACCOUNT, **FOLDER, "uid": STRING},
+            {**ACCOUNT, **FOLDER, "uid": {**STRING, "description": "String IMAP UID from mail_list or mail_search for the same account and folder."}},
             ["uid"],
         )
         self._register(
             "mail_search",
             "Search headers and body without marking mail as read.",
             search_mail,
-            {**ACCOUNT, **FOLDER, **LIMIT, "keyword": STRING},
+            {**ACCOUNT, **FOLDER, **LIMIT, "keyword": {**STRING, "description": "Text to search for in message headers and body."}},
             ["keyword"],
         )
         self._register(
             "mail_template_list", "List template names, subjects and variables.", list_templates, {}
         )
         self._register(
-            "mail_template_show", "Show a saved message template.", show_template, {"name": STRING}, ["name"]
+            "mail_template_show", "Show a saved message template.", show_template, {"name": {**STRING, "description": "Name of the saved message template."}}, ["name"]
         )
         self._register(
             "mail_template_render",
             "Render a subject and body locally. Never sends mail.",
             render_template,
-            {"name": STRING, "variables": VARIABLES},
+            {"name": {**STRING, "description": "Name of the saved message template."}, "variables": VARIABLES},
             ["name"],
         )
         self._register(
@@ -167,18 +167,18 @@ class Server:
                 host = {"type": "string", "enum": sorted(set(allow_host))}
                 port = {"type": "integer", "minimum": 1, "maximum": 65535}
                 profile.update(
-                    imap_host=host,
-                    imap_port=port,
-                    smtp_host=host,
-                    smtp_port=port,
-                    smtp_mode={"type": "string", "enum": ["ssl", "starttls"]},
+                    imap_host={**host, "description": "IMAP server hostname from the configured allowlist."},
+                    imap_port={**port, "description": "IMAP server port."},
+                    smtp_host={**host, "description": "SMTP server hostname from the configured allowlist."},
+                    smtp_port={**port, "description": "SMTP server port."},
+                    smtp_mode={"type": "string", "enum": ["ssl", "starttls"], "description": "SMTP TLS mode: ssl for implicit TLS or starttls for an explicit TLS upgrade."},
                 )
             for action, update in (("add", False), ("update", True)):
                 self._register(
                     f"mail_template_{action}",
-                    f"{action.title()} a local message template.",
+                    f"{action.title()} a local message template without sending email. Ask the user before changing saved settings.",
                     lambda update=update, **kw: save_template(update=update, **kw),
-                    {"name": STRING, "subject": STRING, "body": STRING},
+                    {"name": {**STRING, "description": "Name of the local message template."}, "subject": {**STRING, "description": "Template subject; may contain named placeholders."}, "body": {**STRING, "description": "Template body; may contain named placeholders."}},
                     ["name"] if update else ["name", "subject", "body"],
                     write=True,
                 )
@@ -186,7 +186,7 @@ class Server:
                     self._register(
                         f"mail_account_{action}",
                         f"{action.title()} a local account. "
-                        "No server settings are inferred. Configure hosts via CLI or --allow-host.",
+                        "Ask the user before changing saved settings. No server settings are inferred. Configure hosts via CLI or --allow-host.",
                         lambda update=update, **kw: _save_profile(update=update, **kw),
                         profile,
                         ["name"] if update else ["name", "user", "password_env"],
@@ -196,16 +196,16 @@ class Server:
                 "mail_template_remove",
                 "Delete a local template.",
                 remove_template,
-                {"name": STRING, "confirm": CONFIRM},
+                {"name": {**STRING, "description": "Name of the local message template."}, "confirm": CONFIRM},
                 ["name", "confirm"],
                 write=True,
             )
             if account is None:
                 self._register(
                     "mail_account_use",
-                    "Change the saved default account.",
+                    "Change the saved default account. Ask the user before changing it.",
                     use_account,
-                    {"name": STRING},
+                    {"name": {**STRING, "description": "Name of the saved local entry."}},
                     ["name"],
                     write=True,
                 )
@@ -213,7 +213,7 @@ class Server:
                     "mail_account_remove",
                     "Delete local account settings, not remote mail.",
                     remove_account,
-                    {"name": STRING, "confirm": CONFIRM},
+                    {"name": {**STRING, "description": "Local saved account name."}, "confirm": CONFIRM},
                     ["name", "confirm"],
                     write=True,
                 )
