@@ -2,6 +2,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+This project is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/sitekeeply/mail-cli/blob/main/LICENSE).
+
 Manage multiple IMAP/SMTP accounts from a CLI or MCP. Read messages, create plain-text templates, and preview outgoing mail before sending. No provider settings are preconfigured.
 
 Detailed command and configuration examples: [Mail command reference (Chinese)](USAGE.zh-CN.md).

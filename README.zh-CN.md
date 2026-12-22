@@ -2,6 +2,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+本项目采用 [MIT + NO CLAUDE 许可证（MITNC-1.0）](https://github.com/sitekeeply/mail-cli/blob/main/LICENSE)。
+
 用 CLI 或 MCP 管理多个 IMAP/SMTP 邮箱，查信、制作纯文本模板、预览后再发送。服务器地址、端口和加密方式均需按服务商要求配置。
 
 账号、模板、发信预览和 MCP 的完整命令示例见[命令手册](USAGE.zh-CN.md)。
